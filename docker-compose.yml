@@ -1,0 +1,31 @@
+services:
+  atrust:
+    image: hagb/docker-atrust:latest
+    container_name: atrust-proxy
+    restart: unless-stopped
+    devices:
+      - /dev/net/tun
+    cap_add:
+      - NET_ADMIN
+    sysctls:
+      - net.ipv4.conf.default.route_localnet=1
+    dns:
+      - ${DNS_PRIMARY:-223.5.5.5}
+      - ${DNS_SECONDARY:-119.29.29.29}
+    environment:
+      - PASSWORD=${VNC_PASSWORD:-change_me_please}
+      - URLWIN=1
+      - TZ=Asia/Shanghai
+      - ATRUST_FALLBACK_LANG=${ATRUST_FALLBACK_LANG:-zh-CN}
+      - DISABLE_PKG_VERSION_XML=${DISABLE_PKG_VERSION_XML:-}
+    ports:
+      # 全部强制绑定 127.0.0.1，防止代理或 VNC 暴露到局域网/公网
+      - "127.0.0.1:${VNC_PORT:-5901}:5901"
+      - "127.0.0.1:${SOCKS5_PORT:-1080}:1080"
+      - "127.0.0.1:${HTTP_PORT:-8888}:8888"
+      # 容器内 aTrustAgent 的 54631 仅监听容器回环，由镜像内 socat 转发到 20000
+      - "127.0.0.1:${ATRUST_CALLBACK_PORT:-54631}:20000"
+    volumes:
+      - ./data:/root
+      # 自动补全 CAS 登录链接中为空的 lang= 参数，避免报 invalid_param in query
+      - ./scripts/xdg-open:/usr/bin/xdg-open:ro

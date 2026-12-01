@@ -1,0 +1,30 @@
+# 面向 Mihomo Party / FlClash / ClashX 等支持 YAML 覆写的客户端参考片段
+# 请将下列各段分别合并到对应配置块中（按你所在学校/单位替换域名与网段）
+
+proxies:
+  - name: CampusVPN-Docker
+    type: socks5
+    server: 127.0.0.1
+    port: 1080
+    udp: true
+
+proxy-groups:
+  - name: 校园VPN
+    type: select
+    proxies:
+      - CampusVPN-Docker
+      - DIRECT
+
+dns:
+  fake-ip-filter:
+    - localhost.sangfor.com.cn
+
+# 以下规则请插入到 rules 列表最前面（门户 DIRECT 必须位于泛域名规则之前）
+rules:
+  - DOMAIN,vpn.shanghaitech.edu.cn,DIRECT
+  - DOMAIN,ids.shanghaitech.edu.cn,DIRECT
+  - DOMAIN,localhost.sangfor.com.cn,DIRECT
+  - IP-CIDR,10.15.0.0/16,校园VPN,no-resolve
+  - DOMAIN-SUFFIX,sist.local,校园VPN
+  - DOMAIN-SUFFIX,sist.home.arpa,校园VPN
+  - DOMAIN-SUFFIX,shanghaitech.edu.cn,校园VPN

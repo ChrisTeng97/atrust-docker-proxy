@@ -1,0 +1,20 @@
+#!/bin/bash
+# 包装 hagb/docker-atrust 内置的 /usr/bin/xdg-open：
+# 容器内缺少 D-Bus/locale 时，aTrust 拼出的 CAS 登录链接可能出现 lang= 为空，
+# 导致网关返回 invalid_param in query。这里仅在 lang= 为空时自动补全默认语言。
+
+URL="$*"
+FALLBACK_LANG="${ATRUST_FALLBACK_LANG:-zh-CN}"
+
+URL="${URL//\?lang=&/?lang=${FALLBACK_LANG}&}"
+URL="${URL//&lang=&/&lang=${FALLBACK_LANG}&}"
+if [[ "$URL" == *"?lang=" || "$URL" == *"&lang=" ]]; then
+  URL="${URL}${FALLBACK_LANG}"
+fi
+
+printf '%s\n' "$URL" >> /root/open-urls
+(
+  [ -n "$URLWIN" ] &&
+    xmessage -buttons Copy:0,Close:1 "$URL" &&
+    ( printf %s "$URL" | xclip -i -selection clipboard )
+) &
