@@ -122,12 +122,42 @@ curl -sk -x socks5h://127.0.0.1:1080 -I https://<校内测试地址>
 ## 日常启停
 
 ```bash
-# 不需要校内网时彻底关闭（零后台占用）
+# 不需要校内网时彻底关闭（零后台占用，避免断线重连刷日志）
 docker compose stop
 
 # 需要时一键拉起（登录态持久化在 ./data 目录中）
 docker compose start
 ```
+
+---
+
+## 进阶：按需自动启停 + 掉线自动弹出认证（`atrust-guard`）
+
+如果你希望**平时完全不用手动管容器和登录态**——访问校内网页时自动检测隧道是否有效、容器没开就自动拉起、会话过期就自动弹一次浏览器认证页（带防抖，不会弹出满屏标签页），闲置 30 分钟后自动停容器防止后台刷重连日志——可以启用本仓库自带的纯 Python 标准库守卫脚本 [`scripts/atrust-guard.py`](scripts/atrust-guard.py)（支持 Linux 与 macOS，零第三方依赖）：
+
+```text
+Clash Verge (校内规则) ──► atrust-guard (127.0.0.1:1081)
+                             ├─ 在线（30s 缓存）──► 原生 TCP 透传到容器 127.0.0.1:1080
+                             └─ 容器停 / 会话过期 ─► 自动 docker start + 防抖弹浏览器认证页
+                                                     并短时轮询等待，登录完成后原页面自动恢复
+```
+
+### 启用步骤（Linux `systemd --user`）
+
+1. 复制服务模板并按实际路径与学校参数修改（至少填写 `ATRUST_PROBE_HOST` 与 `ATRUST_AUTH_URL`）：
+   ```bash
+   mkdir -p ~/.config/systemd/user
+   cp systemd/atrust-guard.service.example ~/.config/systemd/user/atrust-guard.service
+   # 编辑 ~/.config/systemd/user/atrust-guard.service
+   ```
+2. 启用并启动服务：
+   ```bash
+   systemctl --user daemon-reload
+   systemctl --user enable --now atrust-guard.service
+   ```
+3. 将 Clash Verge 的 `clash-verge-script.js`（或浏览器代理）中的 `socksPort` 从 `1080` 改为 **`1081`** 并重载配置。
+
+*(macOS 用户可直接用相同环境变量在前台或 `launchd` 运行 `python3 scripts/atrust-guard.py`，脚本会自动调用系统的 `open` 与通知中心。)*
 
 ---
 
